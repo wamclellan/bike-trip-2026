@@ -1536,5 +1536,90 @@ function init(){
 }
 document.addEventListener('DOMContentLoaded',init);
 </script>
+<!-- Ride Dates add-on. Paste this whole block on its own line, as the very last thing before the closing body tag, after your app code has ended. Safe, self-contained, ES5. -->
+<script>
+(function(){
+  function boot(){
+    if (typeof DAYS === 'undefined' || typeof Store === 'undefined' ||
+        typeof PK === 'undefined' || typeof computeStatus !== 'function' ||
+        typeof renderCards !== 'function' || typeof buildDayStrip !== 'function' ||
+        !document.getElementById('cards')) {
+      return setTimeout(boot, 50);
+    }
+
+    var KEY = PK + 'dateOverrides';
+
+    function applyOverrides(){
+      DAYS.forEach(function(d){ if (d._origDate === undefined) d._origDate = d.date; });
+      var ov = Store.getJSON(KEY, {}) || {};
+      DAYS.forEach(function(d){ d.date = ov[d.day] || d._origDate; });
+      var sorted = DAYS.map(function(d){ return d.date; }).slice().sort();
+      TRIP.dateStart = sorted[0];
+      TRIP.dateEnd   = sorted[sorted.length - 1];
+    }
+
+    function rerender(){
+      var st = computeStatus();
+      var sb = document.getElementById('statusBanner');
+      if (sb) sb.innerHTML = '<div class="big">' + st.statusBig + '</div><div class="txt">' + st.statusTxt + '</div>';
+      renderCards(st.activeIndex);
+      buildDayStrip(st.activeIndex);
+    }
+
+    function syncInputs(){
+      DAYS.forEach(function(d){
+        var el = document.getElementById('rd-in-' + d.day);
+        if (el) el.value = d.date;
+      });
+    }
+
+    function setDayDate(dayNum, iso){
+      var ov = Store.getJSON(KEY, {}) || {};
+      if (iso) ov[dayNum] = iso; else delete ov[dayNum];
+      Store.setJSON(KEY, ov);
+      applyOverrides(); rerender(); syncInputs();
+    }
+
+    function resetAll(){
+      Store.setJSON(KEY, {});
+      applyOverrides(); rerender(); syncInputs();
+    }
+
+    function mountPanel(){
+      var panel = document.getElementById('rideDatesPanel');
+      if (!panel){
+        panel = document.createElement('section');
+        panel.id = 'rideDatesPanel';
+        panel.style.cssText = 'max-width:960px;margin:18px auto;padding:14px 16px;background:var(--bg-2,#141821);border:1px solid var(--line,#262a30);border-radius:14px;font-family:inherit;';
+        var cards = document.getElementById('cards');
+        cards.parentNode.insertBefore(panel, cards);
+      }
+      var rows = DAYS.map(function(d){
+        return '<label style="display:flex;align-items:center;gap:8px;background:var(--bg,#0f1216);border:1px solid var(--line,#262a30);border-radius:10px;padding:6px 10px;">' +
+          '<span style="font-family:Oswald,sans-serif;font-weight:600;font-size:12px;letter-spacing:.04em;color:var(--muted,#9aa4b2);min-width:46px;">Day ' + d.day + '</span>' +
+          '<input type="date" id="rd-in-' + d.day + '" value="' + d.date + '" style="flex:1;min-height:40px;background:var(--bg-2,#141821);color:var(--ink,#e8edf2);border:1px solid var(--line,#262a30);border-radius:8px;padding:4px 8px;color-scheme:dark;font-family:inherit;">' +
+        '</label>';
+      }).join('');
+      panel.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<div style="font-family:Oswald,sans-serif;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:14px;color:var(--ink,#e8edf2);">Ride Dates</div>' +
+          '<button id="rd-reset" style="min-height:40px;background:var(--bg,#0f1216);color:var(--muted,#9aa4b2);border:1px solid var(--line,#262a30);border-radius:8px;padding:6px 12px;font-family:Oswald,sans-serif;font-weight:600;cursor:pointer;">Reset dates</button>' +
+        '</div>' +
+        '<div style="font-size:12.5px;color:var(--muted,#9aa4b2);margin-bottom:12px;">Set the exact calendar date for each riding day. Each day is independent (changing one does not shift the others). This drives the today highlight and the weather forecast.</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;">' + rows + '</div>';
+      DAYS.forEach(function(d){
+        var el = document.getElementById('rd-in-' + d.day);
+        el.addEventListener('change', function(){ setDayDate(d.day, el.value); });
+      });
+      document.getElementById('rd-reset').addEventListener('click', resetAll);
+    }
+
+    applyOverrides();
+    rerender();
+    mountPanel();
+  }
+  boot();
+})();
+</script>
 </body>
 </html>
